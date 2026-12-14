@@ -1,6 +1,7 @@
 # Changelog for nextcloud api
 
-## Version 14.2.4 (unreleased)
+## Version 14.2.4
+- 2026-12-14
 - Security: `Folders.downloadFolder` and `Files.downloadFile` no longer write
   outside the download directory. A malicious or compromised server could
   return a file name such as `..%5C..%5Cevil` in a folder listing, which was
