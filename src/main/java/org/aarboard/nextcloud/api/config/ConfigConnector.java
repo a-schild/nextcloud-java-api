@@ -54,7 +54,7 @@ public class ConfigConnector {
 	}
 	
 	private CompletableFuture<AppConfigAppsAnswer> getAppConfigAppsAsync(String appConfigApp){
-		return connectorCommon.executeGet(CONFIG_PART + "/" + appConfigApp,
+		return connectorCommon.executeGet(CONFIG_PART + "/" + ConnectorCommon.requireValidPathSegment(appConfigApp),
 			Collections.emptyList(), XMLAnswerParser.getInstance(AppConfigAppsAnswer.class));
 	}
 	
@@ -72,7 +72,7 @@ public class ConfigConnector {
 	
 	private CompletableFuture<AppConfigAppKeyValueAnswer> getAppConfigAppsKeyAsync(
 		String appConfigAppKeyPath){
-		return connectorCommon.executeGet(CONFIG_PART + "/" + appConfigAppKeyPath,
+		return connectorCommon.executeGet(CONFIG_PART + "/" + requireValidAppKeyPath(appConfigAppKeyPath),
 			Collections.emptyList(), XMLAnswerParser.getInstance(AppConfigAppKeyValueAnswer.class));
 	}
 	
@@ -91,10 +91,35 @@ public class ConfigConnector {
 		String appConfigAppKeyPath, Object value){
 		List<NameValuePair> postParams = new LinkedList<>();
 		postParams.add(new BasicNameValuePair("value", value.toString()));
-		return connectorCommon.executePost(CONFIG_PART + "/" + appConfigAppKeyPath, postParams,
+		return connectorCommon.executePost(CONFIG_PART + "/" + requireValidAppKeyPath(appConfigAppKeyPath), postParams,
 			XMLAnswerParser.getInstance(AppConfigAppKeyValueAnswer.class));
 	}
 	
+	/**
+	 * Checks an {@code app/key} path before it is put into the request URL:
+	 * it must consist of exactly an app id and a key, each a valid single path
+	 * segment (see {@link ConnectorCommon#requireValidPathSegment(String)}).
+	 * This keeps a crafted value such as {@code ../../../cloud/users} from
+	 * addressing another OCS endpoint with the connector's (often admin)
+	 * credentials.
+	 *
+	 * @param appConfigAppKeyPath the path, e.g. {@code files/max_chunk_size}
+	 * @return the path unchanged if it is valid
+	 * @throws IllegalArgumentException if it is not {@code app/key}
+	 */
+	static String requireValidAppKeyPath(String appConfigAppKeyPath){
+		if (appConfigAppKeyPath == null) {
+			throw new IllegalArgumentException("App config path must not be null");
+		}
+		String[] parts = appConfigAppKeyPath.split("/", -1);
+		if (parts.length != 2) {
+			throw new IllegalArgumentException("App config path must be <app>/<key>: " + appConfigAppKeyPath);
+		}
+		ConnectorCommon.requireValidPathSegment(parts[0]);
+		ConnectorCommon.requireValidPathSegment(parts[1]);
+		return appConfigAppKeyPath;
+	}
+
 	public boolean deleteAppConfigAppKeyEntry(String appConfigApp, String appConfigAppkey){
 		throw new UnsupportedOperationException();
 	}
