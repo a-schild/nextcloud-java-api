@@ -15,7 +15,7 @@
 		<commons-io.version>2.22.0</commons-io.version>
 		<commons-lang3.version>3.22.0</commons-lang3.version>
 		<commons-codec.version>1.23.0</commons-codec.version>
-		<jackson.version>2.23.0</jackson.version>
+		<jackson.version>2.23.1</jackson.version>
 		<jakarta.xml.bind-api.version>4.0.6</jakarta.xml.bind-api.version>
 		<!-- Jakarta Annotations 3.0 is the Jakarta EE 11 release but is still
 		     built for Java 11 (verified: bytecode major 55 and an OSGi
