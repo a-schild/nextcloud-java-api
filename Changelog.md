@@ -1,6 +1,7 @@
 # Changelog for nextcloud api
 
-## Version 14.2.5 (unreleased)
+## Version 14.2.5
+- 2026-12-14
 - Hardening: identifiers used as URL path segments (user, group, app ids,
   config keys, ...) may no longer be empty, `.` or `..`, besides containing no
   `/` or `\`. Such values throw an `IllegalArgumentException` before any

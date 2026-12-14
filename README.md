@@ -19,7 +19,7 @@ Java api library to access nextcloud features from java applications
 	<dependency>
 	    <groupId>org.aarboard.nextcloud</groupId>
 	    <artifactId>nextcloud-api</artifactId>
-	    <version>14.2.4</version>
+	    <version>14.2.5</version>
 	</dependency>
 ```
 
