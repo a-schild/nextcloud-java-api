@@ -1,5 +1,26 @@
 # Changelog for nextcloud api
 
+## Version 14.2.4 (unreleased)
+- Security: `Folders.downloadFolder` and `Files.downloadFile` no longer write
+  outside the download directory. A malicious or compromised server could
+  return a file name such as `..%5C..%5Cevil` in a folder listing, which was
+  written outside the target directory on Windows. Names containing `/`, `\`,
+  or that are `.` / `..` are now refused (`NextcloudApiException`), and every
+  target path is checked to stay inside the download directory.
+- Security: credentials are no longer sent to another host when the server
+  answers with a redirect. The OCS, WebDAV and system tags clients only follow
+  redirects that stay on the configured server (same host and scheme/port, or
+  an upgrade from http to https); other redirects are returned as the 3xx
+  response. Basic credentials are also only offered to the configured host.
+- Security: parameters of POST/PUT OCS requests are now sent as a
+  form-encoded request body instead of the URL query string, so passwords
+  (`createUser`, `createShare`, `editUser(..., PASSWORD, ...)`) no longer end
+  up in web server or proxy access logs.
+- Fix: `Folders.downloadFolder` closed no download stream, leaking one HTTP
+  connection per downloaded file.
+- Fix: OCS responses without a charset in their `Content-Type` are read as
+  UTF-8 instead of failing with a `NullPointerException`.
+
 ## Version 14.2.3
 - 2026-12-14
 - Updated dependencies:

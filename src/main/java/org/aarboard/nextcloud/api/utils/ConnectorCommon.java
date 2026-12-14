@@ -6,11 +6,13 @@ import java.io.Reader;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +34,9 @@ import org.apache.http.auth.UsernamePasswordCredentials;
 import org.apache.http.client.AuthCache;
 import org.apache.http.client.ClientProtocolException;
 import org.apache.http.client.CredentialsProvider;
+import org.apache.http.client.entity.UrlEncodedFormEntity;
 import org.apache.http.client.methods.HttpDelete;
+import org.apache.http.client.methods.HttpEntityEnclosingRequestBase;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.client.methods.HttpPut;
@@ -46,6 +50,7 @@ import org.apache.http.impl.auth.BasicScheme;
 import org.apache.http.impl.client.BasicAuthCache;
 import org.apache.http.impl.client.BasicCredentialsProvider;
 import org.apache.http.impl.nio.client.CloseableHttpAsyncClient;
+import org.apache.http.impl.nio.client.HttpAsyncClientBuilder;
 import org.apache.http.impl.nio.client.HttpAsyncClients;
 import org.apache.http.message.BasicNameValuePair;
 
@@ -101,9 +106,10 @@ public class ConnectorCommon
 
     public <R> CompletableFuture<R> executePost(String part, List<NameValuePair> postParams, ResponseParser<R> parser) {
         try {
-            URI url= buildUrl(part, postParams, parser instanceof JsonAnswerParser);
+            URI url= buildUrl(part, null, parser instanceof JsonAnswerParser);
 
-            HttpRequestBase request = new HttpPost(url.toString());
+            HttpPost request = new HttpPost(url.toString());
+            setFormBody(request, postParams);
             return executeRequest(parser, request);
         } catch (IOException e) {
             throw new NextcloudApiException(e);
@@ -116,9 +122,10 @@ public class ConnectorCommon
 
     public <R> CompletableFuture<R> executePut(String part1, String part2, List<NameValuePair> putParams, ResponseParser<R> parser) {
         try {
-            URI url= buildUrl(part1 + "/" + part2, putParams, parser instanceof JsonAnswerParser);
+            URI url= buildUrl(part1 + "/" + part2, null, parser instanceof JsonAnswerParser);
 
-            HttpRequestBase request = new HttpPut(url.toString());
+            HttpPut request = new HttpPut(url.toString());
+            setFormBody(request, putParams);
             return executeRequest(parser, request);
         } catch (IOException e) {
             throw new NextcloudApiException(e);
@@ -138,6 +145,17 @@ public class ConnectorCommon
         } catch (IOException e) {
             throw new NextcloudApiException(e);
         }
+    }
+
+    /**
+     * Sends the parameters as an {@code application/x-www-form-urlencoded}
+     * request body instead of the URL query string, so values such as user or
+     * share passwords never show up in server/proxy access logs or in
+     * exception messages that print the request URL.
+     */
+    private static void setFormBody(HttpEntityEnclosingRequestBase request, List<NameValuePair> params) {
+        List<NameValuePair> body = params != null ? params : Collections.emptyList();
+        request.setEntity(new UrlEncodedFormEntity(body, StandardCharsets.UTF_8));
     }
 
     private URI buildUrl(String subPath, List<NameValuePair> queryParams, boolean useJson) {
@@ -176,7 +194,10 @@ public class ConnectorCommon
     private <R> CompletableFuture<R> executeRequest(final ResponseParser<R> parser, HttpRequestBase request) throws IOException {
         // https://docs.nextcloud.com/server/14/developer_manual/core/ocs-share-api.html
         request.addHeader("OCS-APIRequest", "true");
-        request.addHeader("Content-Type", "application/x-www-form-urlencoded");
+        if (!(request instanceof HttpEntityEnclosingRequestBase)) {
+            // POST/PUT get their Content-Type from the form entity
+            request.addHeader("Content-Type", "application/x-www-form-urlencoded");
+        }
         if (serverConfig.getAuthenticationConfig().usesBearerTokenAuthentication()) {
             request.addHeader("Authorization", "Bearer " + serverConfig.getAuthenticationConfig().getBearerToken());
         }
@@ -198,7 +219,8 @@ public class ConnectorCommon
             CredentialsProvider credsProvider = new BasicCredentialsProvider();
             UsernamePasswordCredentials credentials
             = new UsernamePasswordCredentials(serverConfig.getAuthenticationConfig().getLoginName(), serverConfig.getAuthenticationConfig().getPassword());
-            credsProvider.setCredentials(AuthScope.ANY, credentials);
+            // Only answer authentication challenges from the configured server.
+            credsProvider.setCredentials(new AuthScope(targetHost), credentials);
 
             // Add AuthCache to the execution context
             HttpClientContext context = HttpClientContext.create();
@@ -234,6 +256,10 @@ public class ConnectorCommon
                 HttpEntity entity = response.getEntity();
                 if (entity != null) {
                     Charset charset = ContentType.getOrDefault(entity).getCharset();
+                    if (charset == null) {
+                        // No charset in the Content-Type: OCS responses are UTF-8
+                        charset = StandardCharsets.UTF_8;
+                    }
                     Reader reader = new InputStreamReader(entity.getContent(), charset);
                     return parser.parseResponse(reader);
                 }
@@ -302,26 +328,26 @@ public class ConnectorCommon
 
 		private static CloseableHttpAsyncClient buildClient(ServerConfig serverConfig)
 			throws IOException {
+			// Redirects are only followed while they stay on the configured
+			// server, so the credentials sent with every request never reach
+			// another host (see RedirectGuard).
+			HttpAsyncClientBuilder builder = HttpAsyncClients.custom()
+				.setRedirectStrategy(RedirectGuard.SameServerRedirectStrategy.INSTANCE);
 			if (serverConfig.isTrustAllCertificates()) {
 				LOG.warn("TLS certificate validation is DISABLED (trustAllCertificates=true): "
 					+ "all certificates and hostnames are accepted. Do NOT use this in production; "
 					+ "prefer trustCertificate(...) to trust a specific self-signed/CA certificate.");
-				return HttpAsyncClients.custom()
-					.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE)
-					.setSSLContext(SslUtils.buildSslContext(serverConfig))
-					.build();
+				builder.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE)
+					.setSSLContext(SslUtils.buildSslContext(serverConfig));
 			} else if (serverConfig.hasTrustedCertificates()) {
 				// Only the pinned certificates are trusted; hostname verification
 				// stays enabled (default verifier).
-				return HttpAsyncClients.custom()
-					.setSSLContext(SslUtils.buildSslContext(serverConfig))
-					.build();
+				builder.setSSLContext(SslUtils.buildSslContext(serverConfig));
 			} else if (System.getProperty("https.proxyHost") != null && System.getProperty("https.proxyPort") != null) {
 				HttpHost proxy = new HttpHost(System.getProperty("https.proxyHost"), Integer.parseInt(System.getProperty("https.proxyPort")), "http");
-				return HttpAsyncClients.custom().setProxy(proxy).build();
-			} else {
-				return HttpAsyncClients.createDefault();
+				builder.setProxy(proxy);
 			}
+			return builder.build();
 		}
 
 		public static synchronized void shutdownAll() throws IOException {
