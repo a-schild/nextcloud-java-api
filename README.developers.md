@@ -17,6 +17,18 @@ Additional labels for pre-release and build metadata are available as extensions
 ## Changelog
 If enhancing the code base, please also update the [Changelog](Changelog.md)
 
+## Building
+Use the Maven wrapper, which downloads the Maven version the project is pinned
+to (see `.mvn/wrapper/maven-wrapper.properties`) and checks its SHA-256:
+
+```
+./mvnw clean package      # Linux / macOS (needs `unzip`)
+mvnw.cmd clean package    # Windows
+```
+
+The build needs Java 11 or newer and Maven 3.9.0 or newer; the
+`maven-enforcer-plugin` stops the build early if either is too old.
+
 ## Unit tests
 For all new functionality, please provide a unit test.
 
@@ -30,7 +42,7 @@ container (via [Testcontainers](https://java.testcontainers.org/)), runs the
 tests against it, and removes it afterwards. Just run:
 
 ```
-mvn test -DskipTests=false
+./mvnw test -DskipTests=false
 ```
 
 Tests are skipped by default (`skipTests=true`). When Docker is not available

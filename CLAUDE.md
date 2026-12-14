@@ -12,12 +12,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build & Test Commands
 
-Maven is at `c:\Program Files\Apache Software Foundation\apache-maven-3.8.6`. Use a Java 11+ JDK, e.g. `c:\Program Files\Zulu\zulu-17` or `zulu-21`.
+Build with the **Maven wrapper** (`mvnw` / `mvnw.cmd`), which downloads the Maven version pinned in `.mvn/wrapper/maven-wrapper.properties` (currently 3.10.3, verified by SHA-256). Use a Java 11+ JDK via `JAVA_HOME`, e.g. `c:\Program Files\Zulu\zulu-11` (baseline) or `zulu-21`/`zulu-25`.
+
+- The build needs **Maven 3.9.0 or newer** (buildnumber-maven-plugin 3.4.x); `maven-enforcer-plugin` fails early with a hint on older Maven. The machine-wide `apache-maven-3.8.6` is therefore too old for this project; use the wrapper.
+- The enforcer also requires every plugin version to be pinned (`requirePluginVersions`): when adding a plugin, add a `*.version` property for it.
+- The SHA-256 is for the `-bin.zip`. On Unix `mvnw` downloads the `.tar.gz` instead when `unzip` is missing, which fails the checksum (this also happens in Git Bash on Windows): install `unzip`, or use `mvnw.cmd` on Windows. When bumping Maven, regenerate the wrapper and update `distributionSha256Sum`.
 
 ```sh
-mvn clean package        # build the jar (tests are skipped by default: skipTests=true)
-mvn clean install        # build and install to local repo
-mvn test                 # runs tests, but see note below
+./mvnw clean package        # build the jar (tests are skipped by default: skipTests=true)
+./mvnw clean install        # build and install to local repo
+./mvnw test                 # runs tests, but see note below
 ```
 
 **Tests require a live Nextcloud server and are skipped by default** (`<skipTests>true</skipTests>` in `pom.xml`). The integration tests hit a real server using these system properties, normally supplied via a `settings.xml` profile (see `README.developers.md`):
@@ -27,9 +31,9 @@ mvn test                 # runs tests, but see note below
 To actually run tests against a server, override the skip flag:
 
 ```sh
-mvn test -DskipTests=false
-mvn test -DskipTests=false -Dtest=WebDavPathResolverBuilderTest        # single test class
-mvn test -DskipTests=false -Dtest=TestFolders#someTestMethod           # single method
+./mvnw test -DskipTests=false
+./mvnw test -DskipTests=false -Dtest=WebDavPathResolverBuilderTest        # single test class
+./mvnw test -DskipTests=false -Dtest=TestFolders#someTestMethod           # single method
 ```
 
 Note: `WebDavPathResolverBuilderTest` is a pure unit test (no server needed); most other `Test*` classes under `src/test` extend `ATestClass` and require a reachable server.

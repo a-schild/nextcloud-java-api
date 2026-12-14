@@ -16,6 +16,18 @@
   - buildnumber-maven-plugin 3.3.0 -> 3.4.1
   - templating-maven-plugin 3.1.0 -> 3.2.1
   - jacoco-maven-plugin 0.8.15 -> 0.8.16
+- Build environment:
+  - Added the Maven wrapper (`mvnw` / `mvnw.cmd`), pinned to Maven 3.10.3 with
+    a SHA-256 check of the download; CI and the publish workflows use it
+  - Added `maven-enforcer-plugin` 3.7.0: requires Maven 3.9.0+ (needed by
+    buildnumber-maven-plugin 3.4.x) and Java 11+, and that every plugin
+    version is pinned
+  - Pinned the plugins Maven used to pick implicitly: maven-clean-plugin 3.5.0,
+    maven-jar-plugin 3.5.1, maven-install-plugin 3.2.0, maven-site-plugin
+    3.22.0, versions-maven-plugin 2.26.0, maven-help-plugin 3.6.0
+  - Surefire: replaced the deprecated `systemProperties` with
+    `systemPropertyVariables`
+  - CI now builds and runs the integration tests on JDK 11, 21 and 25
 
 ## Version 14.2.2
 - 2026-08-24

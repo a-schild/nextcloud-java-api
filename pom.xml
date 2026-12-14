@@ -50,6 +50,20 @@
 		<maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
 		<cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
 		<jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
+		<maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
+		<!-- Plugins Maven would otherwise pick from its own default bindings;
+		     pinned so the build is the same whichever Maven version runs it. -->
+		<maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
+		<maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
+		<maven-install-plugin.version>3.2.0</maven-install-plugin.version>
+		<maven-site-plugin.version>3.22.0</maven-site-plugin.version>
+		<!-- Used from the command line by the publish workflows -->
+		<versions-maven-plugin.version>2.26.0</versions-maven-plugin.version>
+		<maven-help-plugin.version>3.6.0</maven-help-plugin.version>
+		<!-- Oldest Maven the build supports: buildnumber-maven-plugin 3.4.x
+		     requires 3.9.0. Use the Maven wrapper (./mvnw) to get the pinned
+		     version from .mvn/wrapper/maven-wrapper.properties. -->
+		<maven.min.version>3.9.0</maven.min.version>
 		<maven.compiler.source>11</maven.compiler.source>
 		<maven.compiler.target>11</maven.compiler.target>
 		<netbeans.hint.license>gpl30</netbeans.hint.license>
@@ -314,7 +328,68 @@
 		</profile>
 	</profiles>
 	<build>
+		<pluginManagement>
+			<plugins>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-clean-plugin</artifactId>
+					<version>${maven-clean-plugin.version}</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-jar-plugin</artifactId>
+					<version>${maven-jar-plugin.version}</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-install-plugin</artifactId>
+					<version>${maven-install-plugin.version}</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-site-plugin</artifactId>
+					<version>${maven-site-plugin.version}</version>
+				</plugin>
+				<plugin>
+					<groupId>org.codehaus.mojo</groupId>
+					<artifactId>versions-maven-plugin</artifactId>
+					<version>${versions-maven-plugin.version}</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-help-plugin</artifactId>
+					<version>${maven-help-plugin.version}</version>
+				</plugin>
+			</plugins>
+		</pluginManagement>
 		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-enforcer-plugin</artifactId>
+				<version>${maven-enforcer-plugin.version}</version>
+				<executions>
+					<execution>
+						<id>enforce-build-environment</id>
+						<goals>
+							<goal>enforce</goal>
+						</goals>
+						<configuration>
+							<rules>
+								<requireMavenVersion>
+									<version>[${maven.min.version},)</version>
+									<message>Maven ${maven.min.version} or newer is required. Use the Maven wrapper: ./mvnw (or mvnw.cmd on Windows).</message>
+								</requireMavenVersion>
+								<requireJavaVersion>
+									<version>[11,)</version>
+								</requireJavaVersion>
+								<requirePluginVersions>
+									<message>Pin every plugin version in pom.xml for reproducible builds.</message>
+								</requirePluginVersions>
+							</rules>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
@@ -457,24 +532,12 @@
 				<version>${maven-surefire-plugin.version}</version>
 				<configuration>
 					<skipTests>${skipTests}</skipTests>
-					<systemProperties>
-						<property>
-							<name>nextcloud.api.test.servername</name>
-							<value>${nextcloud.api.test.servername}</value>
-						</property>
-						<property>
-							<name>nextcloud.api.test.serverport</name>
-							<value>${nextcloud.api.test.serverport}</value>
-						</property>
-						<property>
-							<name>nextcloud.api.test.username</name>
-							<value>${nextcloud.api.test.username}</value>
-						</property>
-						<property>
-							<name>nextcloud.api.test.password</name>
-							<value>${nextcloud.api.test.password}</value>
-						</property>
-					</systemProperties>
+					<systemPropertyVariables>
+						<nextcloud.api.test.servername>${nextcloud.api.test.servername}</nextcloud.api.test.servername>
+						<nextcloud.api.test.serverport>${nextcloud.api.test.serverport}</nextcloud.api.test.serverport>
+						<nextcloud.api.test.username>${nextcloud.api.test.username}</nextcloud.api.test.username>
+						<nextcloud.api.test.password>${nextcloud.api.test.password}</nextcloud.api.test.password>
+					</systemPropertyVariables>
 				</configuration>
 			</plugin>
 			<plugin>
