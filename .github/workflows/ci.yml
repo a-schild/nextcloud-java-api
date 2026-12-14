@@ -7,29 +7,37 @@ on:
 
 jobs:
   test:
-    name: Build and integration test
+    name: Build and integration test (JDK ${{ matrix.java }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 11 is the baseline the library is built for; the newer LTS
+        # releases make sure it still builds and runs on current JDKs.
+        java: [ '11', '21', '25' ]
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up JDK 11
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
-          java-version: '11'
+          java-version: ${{ matrix.java }}
           distribution: 'zulu'
           cache: maven
 
       # Docker is preinstalled on ubuntu-latest runners, so Testcontainers can
       # spin up the throw-away Nextcloud server used by the integration tests.
+      # Maven itself comes from the wrapper (.mvn/wrapper), so CI uses the
+      # same pinned Maven version as local builds.
       # GPG signing is bound to the verify phase but is only needed for
       # releases (the publish workflow supplies the key), so skip it here.
       - name: Build and run tests
-        run: mvn --batch-mode --update-snapshots verify -DskipTests=false -Dgpg.skip=true
+        run: ./mvnw --batch-mode --update-snapshots verify -DskipTests=false -Dgpg.skip=true
 
       - name: Upload JaCoCo coverage report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: jacoco-coverage-report
+          name: jacoco-coverage-report-jdk${{ matrix.java }}
           path: target/site/jacoco
           if-no-files-found: warn

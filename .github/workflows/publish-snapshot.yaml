@@ -29,7 +29,7 @@ jobs:
       # instead of going through the Central Portal release flow, so refuse it.
       - name: Verify the version is a SNAPSHOT
         run: |
-          VERSION=$(mvn -q -DforceStdout help:evaluate -Dexpression=project.version)
+          VERSION=$(./mvnw -q -DforceStdout help:evaluate -Dexpression=project.version)
           echo "Project version: $VERSION"
           case "$VERSION" in
             *-SNAPSHOT) echo "OK, publishing $VERSION" ;;
@@ -37,7 +37,7 @@ jobs:
           esac
 
       - name: Publish snapshot
-        run: mvn -P release --batch-mode deploy -DskipTests
+        run: ./mvnw -P release --batch-mode deploy -DskipTests
         env:
           MAVEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
