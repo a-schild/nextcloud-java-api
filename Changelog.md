@@ -1,6 +1,7 @@
 # Changelog for nextcloud api
 
-## Version 14.2.3 (unreleased)
+## Version 14.2.3
+- 2026-12-14
 - Updated dependencies:
   - jackson-databind 2.22.2 -> 2.23.1
   - slf4j-api 2.0.18 -> 2.0.20
