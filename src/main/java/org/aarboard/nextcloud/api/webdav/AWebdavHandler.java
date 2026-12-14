@@ -30,6 +30,7 @@ import org.aarboard.nextcloud.api.ServerConfig;
 import org.aarboard.nextcloud.api.exception.NextcloudApiException;
 import org.aarboard.nextcloud.api.provisioning.ProvisionConnector;
 import org.aarboard.nextcloud.api.provisioning.User;
+import org.aarboard.nextcloud.api.utils.SizeLimitedInputStream;
 import org.aarboard.nextcloud.api.utils.SslUtils;
 import org.aarboard.nextcloud.api.webdav.pathresolver.NextcloudVersion;
 import org.aarboard.nextcloud.api.webdav.pathresolver.WebDavPathResolver;
@@ -53,6 +54,9 @@ public abstract class AWebdavHandler
 
     public static final int  FILE_BUFFER_SIZE= 4096;
     public static final String WEB_DAV_BASE_PATH = "remote.php/webdav/";
+
+    /** Upper bound for the server's status.php answer (normally a few hundred bytes). */
+    static final long MAX_STATUS_RESPONSE_BYTES = 1024L * 1024;
     
     private final ServerConfig serverConfig;
 
@@ -90,7 +94,9 @@ public abstract class AWebdavHandler
         final String url = buildWebdavPath(versionResolver, "");
         final Sardine sardine = buildAuthSardine();
 
-        try (final InputStream inputStream = sardine.get(url))
+        // status.php is a few hundred bytes; cap it so a broken or malicious
+        // server cannot make this read unbounded data into memory.
+        try (final InputStream inputStream = new SizeLimitedInputStream(sardine.get(url), MAX_STATUS_RESPONSE_BYTES))
         {
             final String json = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))
                     .lines().collect(Collectors.joining("\n"));

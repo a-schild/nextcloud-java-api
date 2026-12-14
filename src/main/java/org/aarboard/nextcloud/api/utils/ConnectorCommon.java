@@ -52,6 +52,7 @@ import org.apache.http.impl.client.BasicCredentialsProvider;
 import org.apache.http.impl.nio.client.CloseableHttpAsyncClient;
 import org.apache.http.impl.nio.client.HttpAsyncClientBuilder;
 import org.apache.http.impl.nio.client.HttpAsyncClients;
+import org.apache.http.nio.client.methods.HttpAsyncMethods;
 import org.apache.http.message.BasicNameValuePair;
 
 public class ConnectorCommon
@@ -66,18 +67,28 @@ public class ConnectorCommon
 
     /**
      * Ensures a value can be safely used as a single URL path segment. Nextcloud
-     * object identifiers (user ids, group ids, ...) cannot legitimately contain
-     * a path separator, so rejecting one here prevents URL/path injection. All
-     * other reserved characters are already percent-encoded by the URL builder.
+     * object identifiers (user ids, group ids, app ids, config keys, ...) cannot
+     * legitimately contain a path separator or consist of dots only, so
+     * rejecting those here prevents URL/path injection: a segment such as
+     * {@code ..} would otherwise be resolved by the server (or a proxy) and
+     * address a different endpoint, and an empty one would turn e.g.
+     * {@code users/<id>} into the {@code users/} collection. All other reserved
+     * characters are already percent-encoded by the URL builder.
      *
      * @param value the identifier to use as a path segment
      * @return the value unchanged if it is safe
-     * @throws IllegalArgumentException if the value is null or contains a
-     *         path separator
+     * @throws IllegalArgumentException if the value is null, empty, {@code .}
+     *         or {@code ..}, or contains a path separator
      */
     public static String requireValidPathSegment(String value) {
         if (value == null) {
             throw new IllegalArgumentException("Path segment must not be null");
+        }
+        if (value.isEmpty()) {
+            throw new IllegalArgumentException("Path segment must not be empty");
+        }
+        if (".".equals(value) || "..".equals(value)) {
+            throw new IllegalArgumentException("Path segment must not be a relative path reference: " + value);
         }
         if (value.indexOf('/') >= 0 || value.indexOf('\\') >= 0) {
             throw new IllegalArgumentException("Path segment must not contain a path separator: " + value);
@@ -206,7 +217,12 @@ public class ConnectorCommon
         HttpClientContext context = prepareContext();
 
         CompletableFuture<R> futureResponse = new CompletableFuture<>();
-        HttpAsyncClientSingleton.getInstance(serverConfig).execute(request, context, new ResponseCallback<>(parser, futureResponse));
+        // The response is buffered by a consumer that stops at a size limit,
+        // so an endless/huge response cannot exhaust the client's memory.
+        HttpAsyncClientSingleton.getInstance(serverConfig).execute(
+                HttpAsyncMethods.create(request),
+                new SizeLimitedResponseConsumer(SizeLimitedInputStream.maxOcsResponseBytes()),
+                context, new ResponseCallback<>(parser, futureResponse));
         return futureResponse;
     }
 

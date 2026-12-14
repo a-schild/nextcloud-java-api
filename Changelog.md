@@ -1,5 +1,20 @@
 # Changelog for nextcloud api
 
+## Version 14.2.5 (unreleased)
+- Hardening: identifiers used as URL path segments (user, group, app ids,
+  config keys, ...) may no longer be empty, `.` or `..`, besides containing no
+  `/` or `\`. Such values throw an `IllegalArgumentException` before any
+  request is sent.
+- Hardening: `ConfigConnector` now validates its app id and key arguments.
+  `getAppConfigAppKeyValue(String)` and `setAppConfigAppKeyValue(String, ...)`
+  only accept a path of the form `<app>/<key>`, so a crafted value such as
+  `../../../cloud/users` can no longer address another OCS endpoint with the
+  connector's (often admin) credentials.
+- Hardening: OCS responses are limited to 64 MiB (system property
+  `nextcloud.api.maxResponseBytes`, in bytes), and the server's `status.php`
+  answer to 1 MiB. Bigger responses fail instead of being buffered, so a
+  broken or malicious server can no longer exhaust the client's memory.
+
 ## Version 14.2.4
 - 2026-12-14
 - Security: `Folders.downloadFolder` and `Files.downloadFile` no longer write

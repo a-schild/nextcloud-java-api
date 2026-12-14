@@ -47,4 +47,26 @@ public class ConnectorCommonTest {
     public void testNullRejected() {
         ConnectorCommon.requireValidPathSegment(null);
     }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testEmptyRejected() {
+        ConnectorCommon.requireValidPathSegment("");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testDotRejected() {
+        ConnectorCommon.requireValidPathSegment(".");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testDotDotRejected() {
+        ConnectorCommon.requireValidPathSegment("..");
+    }
+
+    @Test
+    public void testNamesWithDotsPassThrough() {
+        assertEquals("...", ConnectorCommon.requireValidPathSegment("..."));
+        assertEquals(".hidden", ConnectorCommon.requireValidPathSegment(".hidden"));
+        assertEquals("a..b", ConnectorCommon.requireValidPathSegment("a..b"));
+    }
 }
