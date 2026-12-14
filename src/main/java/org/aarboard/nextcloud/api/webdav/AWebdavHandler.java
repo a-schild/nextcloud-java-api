@@ -17,9 +17,7 @@
 package org.aarboard.nextcloud.api.webdav;
 
 import com.github.sardine.Sardine;
-import com.github.sardine.SardineFactory;
 import java.io.BufferedReader;
-import com.github.sardine.impl.SardineImpl;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -214,13 +212,9 @@ public abstract class AWebdavHandler
         if (this.serverConfig.getAuthenticationConfig().usesBasicAuthentication()) {
             String userName = this.serverConfig.getUserName();
             String password = this.serverConfig.getAuthenticationConfig().getPassword();
-            Sardine sardine;
-            if (secureSocketFactory != null) {
-                sardine = TrustingSardineImpl.withBasicAuth(userName, password, secureSocketFactory);
-            } else {
-                sardine = SardineFactory.begin();
-                sardine.setCredentials(userName, password);
-            }
+            // Always the library's own Sardine subclass: it applies the TLS
+            // trust settings (if any) and refuses redirects to other hosts.
+            Sardine sardine = TrustingSardineImpl.withBasicAuth(userName, password, secureSocketFactory);
             // Pass the configured port so preemptive authentication also applies
             // on non-standard ports (e.g. behind a reverse proxy). Without it the
             // hostname-only overload assumes ports 80/443, the server then issues
@@ -231,10 +225,7 @@ public abstract class AWebdavHandler
             return sardine;
         }
         String bearerToken = this.serverConfig.getAuthenticationConfig().getBearerToken();
-        if (secureSocketFactory != null) {
-            return TrustingSardineImpl.withBearerToken(bearerToken, secureSocketFactory);
-        }
-        return new SardineImpl(bearerToken);
+        return TrustingSardineImpl.withBearerToken(bearerToken, secureSocketFactory);
     }
 
     /**

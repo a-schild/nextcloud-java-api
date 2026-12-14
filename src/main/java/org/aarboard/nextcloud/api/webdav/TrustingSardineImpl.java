@@ -18,12 +18,25 @@ package org.aarboard.nextcloud.api.webdav;
 
 import com.github.sardine.Sardine;
 import com.github.sardine.impl.SardineImpl;
+import com.github.sardine.impl.SardineRedirectStrategy;
+import org.aarboard.nextcloud.api.utils.RedirectGuard;
+import org.apache.http.HttpRequest;
+import org.apache.http.HttpResponse;
+import org.apache.http.ProtocolException;
 import org.apache.http.conn.socket.ConnectionSocketFactory;
+import org.apache.http.protocol.HttpContext;
 
 /**
- * A {@link SardineImpl} whose secure (TLS) socket factory is supplied by the
- * caller, so WebDAV requests honour the same certificate-trust configuration as
- * the OCS client (self-signed / pinned certificates or trust-all).
+ * The {@link SardineImpl} used for all WebDAV access.
+ * <ul>
+ * <li>Its secure (TLS) socket factory can be supplied by the caller, so WebDAV
+ * requests honour the same certificate-trust configuration as the OCS client
+ * (self-signed / pinned certificates or trust-all). Without one, Sardine's
+ * default (the JVM trust store) is used.</li>
+ * <li>It only follows redirects that stay on the configured server (see
+ * {@link RedirectGuard}), so the credentials are never sent to another
+ * host.</li>
+ * </ul>
  * <p>
  * Sardine builds its socket factory from the constructor via
  * {@link #createDefaultSecureSocketFactory()}, before subclass fields are
@@ -66,5 +79,23 @@ class TrustingSardineImpl extends SardineImpl {
     protected ConnectionSocketFactory createDefaultSecureSocketFactory() {
         ConnectionSocketFactory factory = SECURE_SOCKET_FACTORY.get();
         return factory != null ? factory : super.createDefaultSecureSocketFactory();
+    }
+
+    @Override
+    protected SardineRedirectStrategy createDefaultRedirectStrategy() {
+        return new SameServerSardineRedirectStrategy();
+    }
+
+    /**
+     * Sardine's redirect handling (which also covers WebDAV methods such as
+     * PROPFIND), restricted to redirects that stay on the configured server.
+     */
+    static final class SameServerSardineRedirectStrategy extends SardineRedirectStrategy {
+        @Override
+        public boolean isRedirected(HttpRequest request, HttpResponse response, HttpContext context)
+                throws ProtocolException {
+            return super.isRedirected(request, response, context)
+                    && RedirectGuard.isAllowed(request, response, context);
+        }
     }
 }

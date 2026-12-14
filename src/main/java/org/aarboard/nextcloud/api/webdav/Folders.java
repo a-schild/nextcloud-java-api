@@ -215,10 +215,10 @@ public class Folders extends AWebdavHandler{
      */
     public void downloadFolder(String remotePath, String rootDownloadDirPath) throws IOException {
         int depth=1;
-        String[] segments = remotePath.split("/");
-        String folderName = segments[segments.length - 1];
-        String newDownloadDir = rootDownloadDirPath + "/" + folderName;
-        File nefile1 = new File(newDownloadDir);
+        String folderName = LocalDownloadPaths.lastSegment(remotePath);
+        // Local names are checked so that nothing is written outside rootDownloadDirPath
+        File nefile1 = LocalDownloadPaths.resolveChild(new File(rootDownloadDirPath), folderName);
+        String newDownloadDir = nefile1.getPath();
         if(!nefile1.exists()) {
             LOG.info("Creating new download directory: {}", newDownloadDir);
             nefile1.mkdir();
@@ -242,24 +242,23 @@ public class Folders extends AWebdavHandler{
             {
                 //Skip the Documents folder which is listed as default as first by the sardine output
                 if(count != 0) {
+                    // The name comes from the server's listing: refuse anything
+                    // that would land outside the download directory.
+                    String fileName = res.getName();
+                    File targetFile = LocalDownloadPaths.resolveChild(nefile1, fileName);
                     if(res.isDirectory()) {
-                        String fileName = res.getName();
                         String pathtosend = remotePath + "/" + fileName;
                         downloadFolder(pathtosend,newDownloadDir);
                     }
                     else {
-                            String fileName = res.getName();
                             filePath = buildWebdavPath(remotePath + "/" + fileName);
-                            retVal.add(res.getName());
+                            retVal.add(fileName);
 
-                            InputStream in;
                             if (sardine.exists(filePath)) {
-                                in = sardine.get(filePath);
                                 byte[] buffer = new byte[AWebdavHandler.FILE_BUFFER_SIZE];
                                 int bytesRead;
-                                File targetFile = new File(newDownloadDir + "/" + fileName);
-                                try (OutputStream outStream = Files.newOutputStream(
-                                    targetFile.toPath()))
+                                try (InputStream in = sardine.get(filePath);
+                                     OutputStream outStream = Files.newOutputStream(targetFile.toPath()))
                                 {
                                     while ((bytesRead = in.read(buffer)) != -1)
                                     {

@@ -32,6 +32,7 @@ import javax.net.ssl.SSLContext;
 import javax.xml.namespace.QName;
 import org.aarboard.nextcloud.api.ServerConfig;
 import org.aarboard.nextcloud.api.exception.NextcloudApiException;
+import org.aarboard.nextcloud.api.utils.RedirectGuard;
 import org.aarboard.nextcloud.api.utils.SslUtils;
 import org.aarboard.nextcloud.api.webdav.AWebdavHandler;
 import org.apache.http.Header;
@@ -222,7 +223,10 @@ public class SystemTags extends AWebdavHandler {
     }
 
     private CloseableHttpClient buildSyncClient() {
-        HttpClientBuilder builder = HttpClients.custom();
+        // Only follow redirects that stay on the configured server: the request
+        // carries the Authorization header, which would be copied to another host.
+        HttpClientBuilder builder = HttpClients.custom()
+                .setRedirectStrategy(RedirectGuard.SameServerRedirectStrategy.INSTANCE);
         SSLContext sslContext = SslUtils.buildSslContext(getServerConfig());
         if (sslContext != null) {
             builder.setSSLContext(sslContext);

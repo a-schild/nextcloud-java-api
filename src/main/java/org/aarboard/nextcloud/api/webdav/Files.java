@@ -152,7 +152,6 @@ public class Files extends AWebdavHandler{
     public boolean downloadFile(String remotePath, String downloadDirPath) throws IOException {
         boolean status;
         String path = buildWebdavPath(remotePath);
-        Sardine sardine = buildAuthSardine();
 
         File downloadFilepath = new File(downloadDirPath);
         if (!downloadFilepath.exists())
@@ -162,11 +161,12 @@ public class Files extends AWebdavHandler{
 
         if (fileExists(remotePath))
         {
-            //Extract the Filename from the path
-            String[] segments = remotePath.split("/");
-            String filename = segments[segments.length - 1];
-            downloadDirPath = downloadDirPath + "/" + filename;
+            //Extract the Filename from the path; it must stay inside the download directory
+            String filename = LocalDownloadPaths.lastSegment(remotePath);
+            downloadDirPath = LocalDownloadPaths.resolveChild(downloadFilepath, filename).getPath();
         }
+      // Created only now, so a rejected file name above cannot leak it
+      Sardine sardine = buildAuthSardine();
       try (InputStream in = sardine.get(path)) {
         byte[] buffer = new byte[AWebdavHandler.FILE_BUFFER_SIZE];
         int bytesRead;
